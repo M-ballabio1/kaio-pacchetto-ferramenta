@@ -1,0 +1,86 @@
+{
+  "slug": "bottega-aperta/ferramenta",
+  "kind": "module",
+  "version": "1.0.0",
+  "prefix": "frr_",
+  "scope": "public",
+  "title": "Ferramenta: ordini su richiesta, banco e noleggio",
+  "description": "Per la ferramenta di paese: la merce che il cliente chiede e che va ordinata al fornitore (ordinata, arrivata, avvisato, ritirata), i lavori al banco (chiavi, taglio a misura, tinte) e gli attrezzi a noleggio che escono e devono rientrare.",
+  "changelog": "Prima versione: tre flussi (ordini su richiesta, lavori al banco, noleggio) e i campi della commessa.",
+  "repository": "https://github.com/M-ballabio1/kaio-pacchetto-ferramenta",
+  "suggested_for": ["ferramenta"],
+  "parts": {
+    "fields": {
+      "job": {
+        "frr_telefono": {"label": "Telefono per l'avviso", "type": "text", "help": "Dove avvisare il cliente quando la merce è arrivata."},
+        "frr_acconto": {"label": "Acconto ricevuto", "type": "number", "unit": "EUR"}
+      }
+    },
+    "flows": {
+      "frr_ordini": {
+        "label": "Ordini su richiesta",
+        "unit": "Articolo",
+        "plural": "Articoli ordinati per i clienti",
+        "description": "Quello che il cliente chiede e non c'è a scaffale: si ordina al fornitore, arriva, si avvisa il cliente, lo ritira.",
+        "fields": {
+          "frr_fornitore": {"label": "Fornitore", "type": "text"},
+          "frr_codice": {"label": "Codice articolo", "type": "text"},
+          "frr_arrivo_atteso": {"label": "Arrivo atteso", "type": "text", "help": "La data promessa dal fornitore."}
+        },
+        "states": {
+          "richiesto": {"label": "Da ordinare", "order": 0},
+          "ordinato": {"label": "Ordinato", "order": 10},
+          "arrivato": {"label": "Arrivato", "order": 20},
+          "avvisato": {"label": "Cliente avvisato", "order": 30},
+          "ritirato": {"label": "Ritirato", "order": 40},
+          "annullato": {"label": "Annullato", "order": 50}
+        },
+        "events": {
+          "ordina": {"label": "Ordinato al fornitore", "from": ["richiesto"], "to": "ordinato", "requires": ["frr_fornitore"], "doc": "Ordine al fornitore"},
+          "arriva": {"label": "Arrivato in negozio", "from": ["ordinato"], "to": "arrivato", "qty": true, "doc": "DDT del fornitore"},
+          "avvisa": {"label": "Cliente avvisato", "from": ["arrivato"], "to": "avvisato"},
+          "ritira": {"label": "Ritirato dal cliente", "from": ["arrivato", "avvisato"], "to": "ritirato", "doc": "Scontrino"},
+          "annulla": {"label": "Annullato", "from": ["richiesto", "ordinato"], "to": "annullato"}
+        }
+      },
+      "frr_banco": {
+        "label": "Lavori al banco",
+        "unit": "Lavoro",
+        "plural": "Lavori al banco",
+        "description": "Chiavi da duplicare, legno e plexiglass tagliati a misura, vernici al tintometro: si lasciano, si fanno, si ritirano.",
+        "fields": {
+          "frr_tipo": {"label": "Che lavoro", "type": "choice", "options": ["duplicato chiave", "taglio a misura", "tinta al tintometro", "affilatura", "altro"]},
+          "frr_misure": {"label": "Misure o codice colore", "type": "text"}
+        },
+        "states": {
+          "lasciato": {"label": "Lasciato", "order": 0},
+          "pronto": {"label": "Pronto", "order": 10},
+          "ritirato": {"label": "Ritirato", "order": 20}
+        },
+        "events": {
+          "fatto": {"label": "Fatto, pronto da ritirare", "from": ["lasciato"], "to": "pronto"},
+          "ritira": {"label": "Ritirato", "from": ["lasciato", "pronto"], "to": "ritirato", "doc": "Scontrino"}
+        }
+      },
+      "frr_noleggio": {
+        "label": "Noleggio attrezzi",
+        "unit": "Attrezzo",
+        "plural": "Attrezzi a noleggio",
+        "description": "Trapani, tassellatori, scale: escono con un deposito e devono rientrare. Finché non è rientrato tutto, il noleggio resta aperto.",
+        "fields": {
+          "frr_deposito": {"label": "Deposito", "type": "number", "unit": "EUR"},
+          "frr_rientro_previsto": {"label": "Rientro previsto", "type": "text"}
+        },
+        "states": {
+          "prenotato": {"label": "Prenotato", "order": 0},
+          "fuori": {"label": "Dal cliente", "order": 10},
+          "rientrato": {"label": "Rientrato", "order": 20}
+        },
+        "events": {
+          "consegna": {"label": "Consegnato al cliente", "from": ["prenotato", "rientrato"], "to": "fuori", "qty": true, "balance": {"fuori": 1}, "doc": "Contratto di noleggio"},
+          "rientro": {"label": "Rientrato in negozio", "from": ["fuori"], "to": "rientrato", "qty": true, "balance": {"fuori": -1}, "settles": true}
+        }
+      }
+    }
+  }
+}
